@@ -1,96 +1,97 @@
 # Siempre Cerca
 
-Red comunitaria que reduce el tiempo de respuesta ante el extravío de una persona o mascota en **Lima, Perú**. Proyecto universitario — Avance 1.
+Plataforma web comunitaria para **alertar y buscar personas y mascotas extraviadas en Lima, Perú**.
+Todo funciona con datos reales guardados en **PostgreSQL**; no hay datos de ejemplo fijos en la web.
 
-## ¿Qué es?
+> ⚠️ No sustituye a la Policía Nacional (105) ni a otros servicios de emergencia.
 
-- Publicar alertas de personas o mascotas perdidas
-- Ver un mapa con los casos activos cerca de ti
-- Reportar avistamientos y unirse a búsquedas en equipo
-- Comunidad local con sistema de notificaciones
+## ¿Qué hace?
 
-> ⚠️ **No sustituye a la Policía Nacional (105)** ni a otros servicios de emergencia.
+| Función | Cómo funciona |
+|---|---|
+| **Identidad por celular** | Al registrarse se verifica el número con un código por SMS (Twilio Verify). Un número = una cuenta, para siempre. |
+| **Crear alerta** | Formulario de 4 pasos (datos, foto, ubicación en el mapa, contacto). |
+| **Revisión automática** | Sin moderador de por medio. Cada alerta recibe un **puntaje de riesgo** (reglas + IA opcional): bajo → se publica sola; medio → "en revisión" (lo único que ve el equipo); alto → se rechaza sola con el motivo. |
+| **Reputación** | Sube cuando una alerta termina en "encontrado" y baja con rechazos o denuncias. Decide cuántas alertas por día puede publicar cada persona y cuánto pesa el riesgo de lo que publica. |
+| **Mapa tipo juego** | Leaflet + OpenStreetMap: tu ubicación (punto azul), pines por tipo y urgencia, pines agrupados, círculo del radio probable y mapa de calor de las zonas más probables. Al tocar un pin: ficha completa con "Lo vi", "Ver ficha completa" y "Unirme a la búsqueda". |
+| **Zonas prioritarias** | El servidor calcula el radio probable (según perro, gato, niño, adulto o adulto mayor y el tiempo transcurrido), puntúa celdas del mapa y sugiere a cada voluntario el cuadrante que más necesita ayuda. |
+| **Seguir un caso** | Quien se une recibe cada nueva pista (en la app y por correo, máx. 1 correo cada 15 min por caso) y el aviso final. |
+| **Marcar como encontrado** | Solo quien creó la alerta (o el equipo) puede cerrarla; se avisa a quienes ayudaron. |
+| **Archivado automático** | Alertas sin actividad se archivan solas (14 días, con aviso 2 días antes); el dueño puede reactivarlas. |
+| **IA opcional** | Segunda opinión al revisar anuncios, consejos de búsqueda, resumen de pistas y asistente de ayuda. Sin clave, todo tiene una versión sin IA. |
+| **Denuncias** | Con 3 denuncias distintas, una alerta se oculta hasta que el equipo la revise. |
+| **Panel de administración** | Resumen con estado de la automatización, cola ordenada por riesgo (con los motivos), usuarios, avistamientos e historial. |
+| **Casos de prueba** | `npm run seed:demo` carga casos de ejemplo marcados "CASO DE PRUEBA"; `npm run seed:demo -- --remove` los borra. |
 
-## Cómo ejecutar
+## Arquitectura (simple)
 
-Los módulos ES **no funcionan** abriendo `index.html` con doble clic (`file://`). Necesitas un servidor local:
-
-### Opción A — VS Code Live Server (recomendado)
-1. Instala la extensión **Live Server** en VS Code
-2. Clic derecho en `index.html` → *Open with Live Server*
-
-### Opción B — npx serve
-```bash
-npx serve .
 ```
-Abre `http://localhost:3000` en el navegador.
-
-### Opción C — Python
-```bash
-python -m http.server 8080
+Navegador (HTML/CSS/JS)  ──HTTP(S)──▶  Servidor Node.js (server/)  ──SSL──▶  PostgreSQL (Neon)
+        ▲                                   │
+        └──── mismo servidor entrega ───────┤──▶ API de Twilio Verify (SMS)
+              la página (public/)           └──▶ API de Brevo (correos)
 ```
-Abre `http://localhost:8080`.
 
-## Estructura de carpetas
+El navegador **nunca** habla con la base de datos: todo pasa por el servidor, que valida y decide qué datos puede ver cada persona.
 
 ```
 siempre-cerca/
-├── index.html              # SPA única; el router inyecta el contenido en #app
-├── css/
-│   ├── tokens.css          # Variables de color, tipografía y sombras
-│   ├── base.css            # Reset, tipografía y contenedor principal
-│   ├── components.css      # Botones, inputs, chips, nav, logo, avatar
-│   ├── auth.css            # Bienvenida, registro, login y recuperación
-│   ├── home.css            # Mapa, filtros y hoja inferior de casos
-│   ├── create-case.css     # Crear alerta (4 pasos)
-│   ├── case-review.css     # Revisión de la alerta
-│   ├── case-detail.css     # Detalle del caso
-│   ├── case-actions.css    # Avistamiento y caso resuelto
-│   ├── sidebar.css         # Menú de usuario en la barra lateral
-│   ├── admin.css           # Panel de administración: estructura y tarjetas
-│   ├── admin-tables.css    # Panel de administración: tablas, filtros y detalle
-│   ├── community.css       # Comunidad, voluntarios y notificaciones
-│   ├── profile.css         # Perfil y sub-pantallas
-│   └── responsive.css      # Tablet (≥768px) y laptop (≥1100px)
-├── js/
-│   ├── app.js              # Punto de entrada: inicializa estado y router
-│   ├── router.js           # Enrutador SPA por hash con importación dinámica
-│   ├── state.js            # Estado global: sesión, ubicación, listeners
-│   ├── config.js           # Constantes: USE_API, coordenadas Lima, storage keys
-│   ├── services/           # Interfaz usada por las pantallas (auth, cases, …)
-│   ├── adapters/
-│   │   ├── local/          # Implementación con localStorage (Avance 1)
-│   │   └── http/           # Stubs vacíos para la API (Avance 2)
-│   ├── data/seed.js        # Datos de ejemplo en Lima (se puede borrar)
-│   ├── screens/            # Un archivo JS por pantalla: render() + mount()
-│   ├── ui/                 # Componentes: nav, icons, map, toast, modal
-│   └── utils/              # validators, mask, format, image, geo, crypto
-├── assets/                 # Imágenes y recursos estáticos
-├── server/                 # Vacío (se llena en Avance 2 con Express)
-├── docs/                   # Documentación del equipo
-└── design_reference/       # Prototipo CSS y capturas de pantalla
+├── public/            # La web (lo que ve el usuario): index.html, css/, js/
+│   └── js/            #   screens/ (pantallas) → services/ → adapters/http/ (llamadas a la API)
+├── server/            # El servidor: index.js, routes/ (auth, cases, community, admin), lib/
+├── db/schema.sql      # Tablas de PostgreSQL (se crean solas al iniciar)
+├── tests/e2e.js       # Pruebas automáticas del servidor (200 comprobaciones, con IA simulada)
+├── .env.example       # Plantilla de variables secretas
+└── docs/              # Documentación
 ```
 
-## Documentación del equipo
+Solo hay **una dependencia externa**: `pg` (el conector oficial de PostgreSQL). Todo lo demás (contraseñas, sesiones, límites de uso) usa módulos nativos de Node.
 
-- [`docs/PROYECTO.md`](docs/PROYECTO.md) — Alcance, rutas y estructura
-- [`docs/DISENO.md`](docs/DISENO.md) — Sistema de diseño y responsivo
-- [`docs/DATOS.md`](docs/DATOS.md) — Cómo se guardan los datos hoy y en Avance 2
-- [`docs/CONVENCIONES.md`](docs/CONVENCIONES.md) — Organización y normas de código
-- [`docs/LOCALIZACION_PERU.md`](docs/LOCALIZACION_PERU.md) — Mapa, teléfonos y emergencias
-- [`docs/GUIA_DEL_EQUIPO.md`](docs/GUIA_DEL_EQUIPO.md) — Guía práctica para el equipo
+## Seguridad incluida
 
-## Tecnologías
+- **Contraseñas**: hash `scrypt` con sal única (nunca se guardan ni se envían de vuelta).
+- **Sesión**: cookie `HttpOnly` + `Secure` + `SameSite=Lax`; en la base solo se guarda el *hash* del token. Al suspender a un usuario o cambiar su contraseña, sus sesiones se cierran al instante.
+- **Anti-CSRF**: cabecera obligatoria `X-Requested-With` + comprobación de `Origin`.
+- **Inyección SQL**: todas las consultas son parametrizadas.
+- **XSS**: todo texto de usuarios se escapa al mostrarse; política `Content-Security-Policy` estricta (sin scripts inline); fotos solo en base64 `jpeg/png/webp` validadas (nada de SVG ni URLs externas).
+- **Fuerza bruta**: límite por IP y bloqueo tras 8 intentos fallidos por usuario; códigos de correo de 6 dígitos con 5 intentos máx. y vencimiento de 10 min.
+- **Privacidad**: el teléfono de contacto de una alerta solo lo ve su dueño y el equipo; los voluntarios se muestran como "Ana M."; la ubicación guardada del usuario se redondea (~1 km); el login no revela si un usuario existe; "olvidé mi contraseña" responde igual exista o no la cuenta.
+- **Permisos**: cada ruta `/api/admin/*` valida el rol en el servidor; solo el dueño puede cerrar su alerta.
+- **Secretos** solo en variables de entorno (`.env` está en `.gitignore`).
+- **Costos y abuso**: tope diario de SMS y de llamadas a la IA; límites por usuario y por IP (holgados, porque un salón comparte IP).
+- **IA**: nunca recibe teléfonos, correos ni nombres de usuarios; los textos se tratan como datos (no como instrucciones); su respuesta se valida y solo aporta puntos o texto de apoyo.
 
-| Herramienta | Uso |
-|---|---|
-| HTML5 + CSS3 + ES Modules | Stack principal, sin frameworks ni compilación |
-| Leaflet + OpenStreetMap | Mapa interactivo gratuito |
-| Nominatim | Búsqueda de direcciones (gratuito, con moderación) |
-| `navigator.geolocation` | Ubicación del usuario |
-| `localStorage` | Datos locales en Avance 1 |
-| MongoDB Atlas (Avance 2) | Base de datos en la nube (plan gratuito) |
+## Ejecutar
 
-## Estado del proyecto
+Necesitas Node.js 20+ y una base PostgreSQL (la de Neon sirve).
 
-Ver [`docs/ESTADO.md`](docs/ESTADO.md) para el avance pantalla por pantalla.
+```bash
+npm install
+cp .env.example .env      # en Windows: copy .env.example .env  → y pega tu DATABASE_URL
+npm start                 # abre http://localhost:4000
+npm run check             # comprueba que tus claves (base, SMS, correo, IA) funcionan
+npm run seed:demo         # (opcional) casos de prueba marcados como tales
+npm run make-admin -- tucorreo@gmail.com   # te vuelve administrador
+```
+
+Hacerte administrador también se puede en el **SQL Editor** de Neon: `UPDATE users SET role='admin' WHERE lower(email)='tucorreo@gmail.com';`
+
+Sin claves, el sistema funciona en **modo prueba**: el código SMS sale en la consola (`[SMS simulado]`), los correos también (`[correo simulado]`) y la IA queda apagada.
+
+## Conectar las APIs
+
+Todo se pega en el `.env`. La guía paso a paso (Twilio, Brevo, IA, límites gratuitos y cómo comprobar cada una) está en el documento **"Guía de APIs e IA"** que acompaña al proyecto. Resumen:
+
+| Servicio | Para qué | Variables | ¿Gratis? |
+|---|---|---|---|
+| Neon (PostgreSQL) | Base de datos | `DATABASE_URL` | Sí |
+| Twilio Verify | SMS de verificación | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SID` | Prueba con límites: solo a números verificados en Twilio |
+| Brevo | Correos | `BREVO_API_KEY`, `MAIL_FROM` | Plan gratuito con tope diario |
+| IA (Gemini o Claude) | Revisión, consejos, resumen, asistente | `AI_PROVIDER`, `AI_API_KEY` | Depende del proveedor; revisa sus límites |
+
+## Cómo decide el sistema (para explicarlo)
+
+1. **Puntaje de riesgo (0–100)**: suma puntos por enlaces, pagos, spam, lenguaje ofensivo, nombre sin sentido, texto y tipo incoherentes, falta de foto, ubicación fuera de Lima, duplicados cercanos, rechazos previos y cuenta recién creada; resta si el usuario tiene buena reputación. Con IA, un modelo da una segunda opinión solo en los casos dudosos.
+2. **Decisión**: menos de 35 se publica; de 35 a 69 queda en revisión; 70 o más se rechaza con el motivo. La IA nunca decide sola: solo suma puntos.
+3. **Zonas de búsqueda**: radio = velocidad estimada × horas × 0,55 (con tope por tipo); cada celda puntúa por cercanía al punto de partida y a las pistas recientes (con caída en el tiempo); las zonas ya inspeccionadas bajan de prioridad y el cuadrante sugerido reparte voluntarios.
+4. **Costos bajo control**: la IA tiene tope diario (`AI_DAILY_LIMIT`), los SMS también (`SMS_DAILY_LIMIT`) y las respuestas de IA se guardan en la base de datos.

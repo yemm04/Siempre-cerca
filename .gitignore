@@ -1,10 +1,12 @@
 # Dependencias y compilados
 node_modules/
 dist/
-# Secretos (nunca subir)
+# Secretos: NUNCA subir
 .env
 .env.*
 !.env.example
+# Pruebas locales y archivos temporales
+scratch/
 # Sistema y editor
 .DS_Store
 Thumbs.db
